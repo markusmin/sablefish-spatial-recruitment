@@ -10,61 +10,13 @@ library(ggpubr)
 library(sf)
 library(viridis)
 
-
-
-#### load the spatial data and create a basemap ####
-usa_spdf <- st_read(here::here("data", "map_files", "USA_adm0.shp"))
-# load BC
-CAN_spdf <- st_read(here::here("data", "map_files", "canada", "lpr_000b16a_e.shp"))
-BC_spdf <- filter(CAN_spdf, PRENAME == "British Columbia")
-BC_proj <- st_transform(BC_spdf, crs = 4326)
-
-
-# crop them to our desired area
-US_west_coast <- sf::st_crop(usa_spdf,
-                             c(xmin = -134, ymin = 30, xmax = -115.5, ymax = 48))
-
-BC_coast <- sf::st_crop(BC_proj,
-                        c(xmin = -134, ymin = 30, xmax = -115.5, ymax = 48))
-
-
-
-# convert both shapefiles to a different projection (UTM zone 10) so that they can be plotted with the sdmTMB output
-UTM_zone_10_crs <- 32610
-
-US_west_coast_proj <- sf::st_transform(US_west_coast, crs = UTM_zone_10_crs)
-BC_coast_proj <- sf::st_transform(BC_coast, crs = UTM_zone_10_crs)
-
-# make this projection into kilometers
-US_west_coast_proj_km <- st_as_sf(US_west_coast_proj$geometry/1000, crs = UTM_zone_10_crs)
-BC_coast_proj_km <- st_as_sf(BC_coast_proj$geometry/1000, crs = UTM_zone_10_crs)
-
-
-#### create base map for visualizing data
-west_coast_basemap <- ggplot(US_west_coast) +
-  geom_sf() +
-  geom_sf(data = BC_coast) +
-  coord_sf(ylim = c(32, 48),  xlim = c(-128, -115.5)) +
-  # scale_x_continuous(breaks = c(124,125,126)) +
-  ylab("Latitude")+
-  xlab("Longitude")+
-  theme(plot.background = element_rect(fill = "white"),
-        panel.background = element_rect(fill="white", color = "black"),
-        panel.border = element_rect(colour = "black", fill=NA, size=1),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        legend.position = c(0.14, 0.2),
-        legend.title = element_text(size = 14),
-        legend.text = element_text(size = 12),
-        axis.text = element_text(size = 8))
-
+source(here::here("R", "functions", "load_reformat_spatial_data.R"))
 
 #### Pull the biological (age, length, sex) data ####
 sablefish_bio = pull_bio(common_name = "sablefish",
                              survey = "NWFSC.Combo")
 
 #### Pull the catch data ####
-
 sablefish_catch = pull_catch(common_name = "sablefish",
                        survey = "NWFSC.Combo")
 
@@ -158,7 +110,7 @@ sablefish_age_0 %>%
   group_by(year) %>% 
   summarise(age0 = sum(age0_fish_count)) -> sablefish_age_0_by_year
 
-sablefish_age0_plot <- west_coast_basemap +
+sablefish_age0_plot <- survey_area_basemap +
   geom_point(data = subset(sablefish_age_0, year <= 2023), aes(x = Longitude_dd, y = Latitude_dd, color = age0_fish_count, size = age0_fish_count)) +
   scale_size_continuous(name = "age 0 fish in tow") +
   scale_color_viridis_c( trans = "sqrt",
@@ -190,7 +142,7 @@ sablefish_age_1 %>%
   summarise(age1 = sum(age1_fish_count)) %>% 
   mutate(rec_year = year - 1)-> sablefish_age_1_by_year
 
-sablefish_age1_plot <- west_coast_basemap +
+sablefish_age1_plot <- survey_area_basemap +
   geom_point(data = subset(sablefish_age_1, year <= 2023), aes(x = Longitude_dd, y = Latitude_dd, color = age1_fish_count, size = age1_fish_count)) +
   scale_size_continuous(name = "age 1 fish in tow") +
   scale_color_viridis_c( trans = "sqrt",
@@ -224,7 +176,7 @@ sablefish_age_7plus %>%
   group_by(year) %>% 
   summarise(age7plus = sum(age7plus_fish_count)) -> sablefish_age_7plus_by_year
 
-sablefish_age7plus_plot <- west_coast_basemap +
+sablefish_age7plus_plot <- survey_area_basemap +
   geom_point(data = subset(sablefish_age_7plus, year <= 2023), aes(x = Longitude_dd, y = Latitude_dd, color = age7plus_fish_count, size = age7plus_fish_count)) +
   scale_size_continuous(name = "age 7+ fish in tow") +
   scale_color_viridis_c( trans = "sqrt",
@@ -498,7 +450,7 @@ sablefish_age0 %>%
   group_by(year) %>% 
   summarise(age0 = sum(total_recruits)) -> sablefish_age0_by_year
 
-sablefish_age0_plot <- west_coast_basemap +
+sablefish_age0_plot <- survey_area_basemap +
   geom_point(data = subset(sablefish_age0, year <= 2023), aes(x = Longitude_dd, y = Latitude_dd, color = total_recruits, size = total_recruits)) +
   scale_size_continuous(name = "Length-based age 0 fish in tow") +
   scale_color_viridis_c( trans = "sqrt",
@@ -539,7 +491,7 @@ sablefish_age1 %>%
   group_by(year) %>% 
   summarise(age1 = sum(total_age1)) -> sablefish_age1_by_year
 
-sablefish_age1_plot <- west_coast_basemap +
+sablefish_age1_plot <- survey_area_basemap +
   geom_point(data = subset(sablefish_age1, year <= 2023), aes(x = Longitude_dd, y = Latitude_dd, color = total_age1, size = total_age1)) +
   scale_size_continuous(name = "Length-based age 1 fish in tow") +
   scale_color_viridis_c( trans = "sqrt",
@@ -577,7 +529,7 @@ sablefish_55cm %>%
   group_by(year) %>% 
   summarise(total_spawners = sum(total_spawners)) -> sablefish_55cm_by_year
 
-sablefish_55cm_plot <- west_coast_basemap +
+sablefish_55cm_plot <- survey_area_basemap +
   geom_point(data = subset(sablefish_55cm, year <= 2023), aes(x = Longitude_dd, y = Latitude_dd, color = total_spawners, size = total_spawners)) +
   scale_size_continuous(name = ">=55cm fish in tow") +
   scale_color_viridis_c( trans = "sqrt",
